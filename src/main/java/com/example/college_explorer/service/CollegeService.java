@@ -1,268 +1,122 @@
+// File: CollegeService.java
 package com.example.college_explorer.service;
 
-import java.util.Comparator;
-import java.util.List;
-import java.util.stream.Collectors;
-
-import org.modelmapper.ModelMapper;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
 import com.example.college_explorer.dto.CollegeRequest;
-import com.example.college_explorer.dto.CollegeResponse;
-import com.example.college_explorer.exception.ResourceNotFoundException;
+import com.example.college_explorer.model.Category;
 import com.example.college_explorer.model.College;
-import com.example.college_explorer.model.Course;
-import com.example.college_explorer.model.Facility;
 import com.example.college_explorer.repository.CollegeRepository;
+import com.example.college_explorer.response.CollegeResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
 
-import jakarta.transaction.Transactional;
+import java.util.List;
 
 @Service
-@Transactional
 public class CollegeService {
 
     @Autowired
     private CollegeRepository collegeRepository;
-    
-    @Autowired
-    private FileStorageService storageService;
-    
-    @Autowired
-    private ModelMapper modelMapper;
-    
-    @Value("${app.base-url}")
-    private String baseUrl;
 
-    // ---------------------------- CREATE COLLEGE ----------------------------
-    public CollegeResponse addCollege(CollegeRequest collegeRequest, MultipartFile logo, MultipartFile banner) {
-        College college = modelMapper.map(collegeRequest, College.class);
+    // Add new college
+    public CollegeResponse addCollege(CollegeRequest request) {
+        College college = new College();
+        college.setName(request.getName());
+        college.setLocation(request.getLocation());
+        college.setWebsite(request.getWebsite());
+        college.setTopPackage(request.getTopPackage());
+        college.setImageUrl(request.getImageUrl());
 
-        // Handle file uploads
-        if (logo != null && !logo.isEmpty()) {
-            String logoFilename = storageService.store(logo);
-            college.setLogoUrl(baseUrl + "/uploads/" + logoFilename);
+        // New fields
+        college.setRanking(request.getRanking());
+        college.setDescription(request.getDescription());
+        college.setEstablished(request.getEstablished());
+        college.setHomeTop(request.isHomeTop()); // ✅ add homeTop flag
+
+        // Convert String → Enum safely
+        try {
+            college.setCategory(Category.valueOf(request.getCategory().toUpperCase()));
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException("Invalid category: " + request.getCategory());
         }
 
-        if (banner != null && !banner.isEmpty()) {
-            String bannerFilename = storageService.store(banner);
-            college.setBannerUrl(baseUrl + "/uploads/" + bannerFilename);
-        }
-
-        // Handle featured section
-        if (collegeRequest.getFeaturedSection() != null) {
-            try {
-                college.setFeaturedSection(
-                    College.FeaturedSection.valueOf(collegeRequest.getFeaturedSection().toUpperCase())
-                );
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Invalid featured section: " + collegeRequest.getFeaturedSection());
-            }
-        }
-
-        // Set boolean flags
-        college.setFeatured(collegeRequest.isFeatured());
-        college.setShowInHomepageBanner(collegeRequest.isBanner());
-
-        // Handle relationships
-        handleCollegeRelationships(college, collegeRequest);
-
-        College savedCollege = collegeRepository.save(college);
-        return toResponse(savedCollege);
+        College saved = collegeRepository.save(college);
+        return mapToResponse(saved);
     }
 
-    // ---------------------------- GET METHODS ----------------------------
-    public List<CollegeResponse> getAllColleges() {
-        return collegeRepository.findAll().stream()
-                .map(this::toResponse)
-                .collect(Collectors.toList());
-    }
-
-    public CollegeResponse getCollegeById(Long id) {
+    // Update existing college
+    public CollegeResponse updateCollege(Long id, CollegeRequest request) {
         College college = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found with ID: " + id));
-        return toResponse(college);
-    }
+                .orElseThrow(() -> new RuntimeException("College not found with id " + id));
 
-    public List<CollegeResponse> getCollegesByCategory(String category) {
+        college.setName(request.getName());
+        college.setLocation(request.getLocation());
+        college.setWebsite(request.getWebsite());
+        college.setTopPackage(request.getTopPackage());
+        college.setImageUrl(request.getImageUrl());
+
+        // New fields
+        college.setRanking(request.getRanking());
+        college.setDescription(request.getDescription());
+        college.setEstablished(request.getEstablished());
+        college.setHomeTop(request.isHomeTop()); // ✅ update homeTop
+
         try {
-            return collegeRepository.findByType(College.CollegeType.valueOf(category.toUpperCase()))
-                    .stream()
-                    .map(this::toResponse)
-                    .collect(Collectors.toList());
+            college.setCategory(Category.valueOf(request.getCategory().toUpperCase()));
         } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Invalid college category: " + category);
+            throw new RuntimeException("Invalid category: " + request.getCategory());
         }
+
+        College updated = collegeRepository.save(college);
+        return mapToResponse(updated);
     }
 
-    public List<CollegeResponse> getFeaturedColleges(String section) {
-        try {
-            return collegeRepository.findByFeaturedSectionAndFeatured(
-                    College.FeaturedSection.valueOf(section.toUpperCase()),
-                    true)
-                    .stream()
-                    .sorted(Comparator.comparing(College::getFeaturedPriority))
-                    .map(this::toResponse)
-                    .collect(Collectors.toList());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Invalid featured section: " + section);
-        }
-    }
-
-    public boolean existsBySlug(String slug) {
-        return collegeRepository.existsBySlug(slug);
-    }
-
-    // ---------------------------- UPDATE COLLEGE ----------------------------
-    public CollegeResponse updateCollege(Long id, CollegeRequest collegeRequest, MultipartFile logo, MultipartFile banner) {
-        College existingCollege = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found with ID: " + id));
-
-        modelMapper.map(collegeRequest, existingCollege);
-
-        // Handle file uploads
-        if (logo != null && !logo.isEmpty()) {
-            String logoFilename = storageService.store(logo);
-            existingCollege.setLogoUrl(baseUrl + "/uploads/" + logoFilename);
-        }
-
-        if (banner != null && !banner.isEmpty()) {
-            String bannerFilename = storageService.store(banner);
-            existingCollege.setBannerUrl(baseUrl + "/uploads/" + bannerFilename);
-        }
-
-        // Handle featured section
-        if (collegeRequest.getFeaturedSection() != null) {
-            try {
-                existingCollege.setFeaturedSection(
-                    College.FeaturedSection.valueOf(collegeRequest.getFeaturedSection().toUpperCase())
-                );
-            } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Invalid featured section: " + collegeRequest.getFeaturedSection());
-            }
-        }
-
-        // Set boolean flags
-        existingCollege.setFeatured(collegeRequest.isFeatured());
-        existingCollege.setShowInHomepageBanner(collegeRequest.isBanner());
-
-        // Clear and update relationships
-        existingCollege.getCourses().clear();
-        existingCollege.getFacilities().clear();
-        handleCollegeRelationships(existingCollege, collegeRequest);
-
-        return toResponse(collegeRepository.save(existingCollege));
-    }
-
-    // ---------------------------- DELETE COLLEGE ----------------------------
+    // Delete
     public void deleteCollege(Long id) {
-        College college = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found"));
-        collegeRepository.delete(college);
-    }
-
-    // ---------------------------- FEATURED COLLEGE ----------------------------
-    public CollegeResponse markAsFeatured(Long id, String section, Integer priority, String label) {
-        College college = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found with ID: " + id));
-
-        try {
-            college.setFeatured(true);
-            college.setFeaturedSection(College.FeaturedSection.valueOf(section.toUpperCase()));
-            college.setFeaturedPriority(priority != null ? priority : 0);
-            college.setFeaturedLabel(label);
-            
-            return toResponse(collegeRepository.save(college));
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("Invalid featured section: " + section);
+        if (!collegeRepository.existsById(id)) {
+            throw new RuntimeException("College not found with id " + id);
         }
+        collegeRepository.deleteById(id);
     }
 
-    public CollegeResponse removeFromFeatured(Long id) {
+    // Get by category
+    public List<College> getCollegesByCategory(Category category) {
+        return collegeRepository.findByCategory(category);
+    }
+
+    public List<College> getAllColleges() {
+        return collegeRepository.findAll();
+    }
+
+    // ✅ Get Home Top Colleges
+    public List<College> getHomeTopColleges() {
+        return collegeRepository.findByHomeTopTrue();
+    }
+
+    // ✅ Admin can update any college to appear on home page
+    public College markAsHomeTop(Long id, boolean homeTop) {
         College college = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found with ID: " + id));
-
-        college.setFeatured(false);
-        college.setFeaturedSection(null);
-        college.setFeaturedPriority(null);
-        college.setFeaturedLabel(null);
-        
-        return toResponse(collegeRepository.save(college));
+            .orElseThrow(() -> new RuntimeException("College not found"));
+        college.setHomeTop(homeTop);
+        return collegeRepository.save(college);
     }
 
-    // ---------------------------- BANNER COLLEGE ----------------------------
-    public CollegeResponse markAsBanner(Long id, String title, String description, Integer priority) {
-        College college = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found with ID: " + id));
+    // Convert entity → response
+    private CollegeResponse mapToResponse(College college) {
+        CollegeResponse response = new CollegeResponse();
+        response.setId(college.getId());
+        response.setName(college.getName());
+        response.setLocation(college.getLocation());
+        response.setWebsite(college.getWebsite());
+        response.setTopPackage(college.getTopPackage());
+        response.setImageUrl(college.getImageUrl());
+        response.setCategory(college.getCategory().name());
 
-        college.setShowInHomepageBanner(true);
-        college.setBannerTitle(title);
-        college.setBannerDescription(description);
-        college.setBannerPriority(priority != null ? priority : 0);
-        
-        return toResponse(collegeRepository.save(college));
-    }
+        // New fields
+        response.setRanking(college.getRanking());
+        response.setDescription(college.getDescription());
+        response.setEstablished(college.getEstablished());
+        response.setHomeTop(college.isHomeTop()); 
 
-    public CollegeResponse removeFromBanner(Long id) {
-        College college = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found with ID: " + id));
-
-        college.setShowInHomepageBanner(false);
-        college.setBannerTitle(null);
-        college.setBannerDescription(null);
-        college.setBannerPriority(null);
-        
-        return toResponse(collegeRepository.save(college));
-    }
-
-    // ---------------------------- STATUS MANAGEMENT ----------------------------
-    public CollegeResponse publishCollege(Long id) {
-        College college = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found with ID: " + id));
-        
-        college.setStatus(College.CollegeStatus.PUBLISHED);
-        return toResponse(collegeRepository.save(college));
-    }
-
-    public CollegeResponse unpublishCollege(Long id) {
-        College college = collegeRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("College not found with ID: " + id));
-        
-        college.setStatus(College.CollegeStatus.DRAFT);
-        return toResponse(collegeRepository.save(college));
-    }
-
-    // ---------------------------- HELPER METHODS ----------------------------
-    private void handleCollegeRelationships(College college, CollegeRequest collegeRequest) {
-        if (collegeRequest.getCourses() != null) {
-            collegeRequest.getCourses().forEach(courseDto -> {
-                Course course = modelMapper.map(courseDto, Course.class);
-                course.setCollege(college);
-                college.getCourses().add(course);
-            });
-        }
-
-        if (collegeRequest.getFacilities() != null) {
-            collegeRequest.getFacilities().forEach(facilityDto -> {
-                Facility facility = modelMapper.map(facilityDto, Facility.class);
-                facility.setCollege(college);
-                college.getFacilities().add(facility);
-            });
-        }
-    }
-
-    private CollegeResponse toResponse(College college) {
-        CollegeResponse response = modelMapper.map(college, CollegeResponse.class);
-        
-        if (college.getFeaturedSection() != null) {
-            response.setFeaturedSection(college.getFeaturedSection().name());
-        }
-        response.setFeatured(college.Featured());
-        response.setBanner(college.isShowInHomepageBanner());
-        response.setSponsored(college.isSponsored());
-        
         return response;
     }
 }

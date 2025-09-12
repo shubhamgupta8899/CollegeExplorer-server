@@ -3,7 +3,8 @@ package com.example.college_explorer.dto;
 import java.util.Date;
 import java.util.List;
 
-import com.example.college_explorer.model.College;
+import com.example.college_explorer.model.Category;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import lombok.Data;
 
@@ -11,38 +12,53 @@ import lombok.Data;
 public class CollegeDto {
     private Long id;
     private String name;
-    private College.CollegeType type;
+    private String location;
+    private String website;
+    private String topPackage;
+
+    // ✅ Core fields
+    private String imageUrl;      // matches College.imageUrl
+    private Integer ranking;      // matches College.ranking
+    private String description;   // matches College.description
+    private Integer established;  // matches College.established
+    private Category category;    // matches College.category
+
+    // ✅ Basic branding
+    private String logoUrl;
+    private String bannerUrl;
+
+    // ✅ Optional details
     private String naacRating;
     private String approval;
     private String contactEmail;
     private String contactPhone;
     private String address;
-    private String logoUrl;
-    private String bannerUrl;
-    private String virtualTourUrl;
-    private String videoUrl;
-    private String metaTitle;
-    private String keywords;
-    private String slug;
-    private String canonicalUrl;
-    private String socialDescription;
-    private String socialImageUrl;
-    private boolean isFeatured;
+
+    // ✅ Flags
+    @JsonProperty("isFeatured")
+    private Boolean isFeatured = false;
+
     private String featuredSection;
     private Integer featuredPriority;
     private String featuredLabel;
-    private boolean showInHomepageBanner;
-    private String bannerTitle;
-    private String bannerDescription;
-    private Integer bannerPriority;
-    private boolean isSponsored;
+
+    @JsonProperty("isBanner")
+    private Boolean isBanner = false;
+
+    @JsonProperty("showInHomepageBanner")
+    private Boolean showInHomepageBanner = false;
+
+    @JsonProperty("isSponsored")
+    private Boolean isSponsored = false;
+
     private Date sponsorshipEndDate;
-    private College.CollegeStatus status;
+
+    // ✅ Extra data (optional for details page)
     private List<CourseDto> courses;
     private List<FacilityDto> facilities;
     private List<GalleryImageDto> galleryImages;
+
+    // ✅ System fields
     private Date createdAt;
     private Date updatedAt;
-    private Boolean isBanner = false; // Add this
-
 }

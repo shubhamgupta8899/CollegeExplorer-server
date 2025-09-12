@@ -8,8 +8,8 @@ public class CourseDto {
     private String name;
     private Course.CourseType type;
     private Integer durationYears;
-    private Double annualFees;
-    private Integer seatsAvailable;
+    private Double annualFees;       // ✅ Changed to Double (numeric)
+    private Integer seatsAvailable;  // ✅ Changed to Integer (numeric)
     private String eligibilityCriteria;
 
     // Getters and Setters

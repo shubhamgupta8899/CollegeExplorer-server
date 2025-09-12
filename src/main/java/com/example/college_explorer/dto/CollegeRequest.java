@@ -1,38 +1,24 @@
 package com.example.college_explorer.dto;
 
-import java.util.List;
-
-import com.example.college_explorer.model.CollegeType;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 public class CollegeRequest {
-
     private String name;
     private String location;
-    private String city;
-    private String state;
-    private Integer ranking;
-    private String establishedYear;
     private String website;
-    private CollegeType type;
-    private List<CourseDto> courses;
-    private List<FacilityDto> facilities;
+    private String imageUrl;
+    private String topPackage;
+    private String category; // e.g., TOP_COLLEGE, TOP_ACADEMICS, TOP_PLACEMENTS
 
-@JsonProperty("isFeatured")
-private boolean isFeatured;
+    // New fields
+    private Integer ranking;
+    private String description;
+    private Integer established;
 
-@JsonProperty("isBanner")
-private boolean isBanner = false;
-
-    private String featuredSection;
-
-    private String category; // Will come as string: "TOP_COLLEGE", etc.
-
+    private boolean homeTop;
+    
     // Getters and Setters
     public String getName() {
         return name;
     }
-
     public void setName(String name) {
         this.name = name;
     }
@@ -40,106 +26,64 @@ private boolean isBanner = false;
     public String getLocation() {
         return location;
     }
-
     public void setLocation(String location) {
         this.location = location;
-    }
-
-    public String getCity() {
-        return city;
-    }
-
-    public void setCity(String city) {
-        this.city = city;
-    }
-
-    public String getState() {
-        return state;
-    }
-
-    public void setState(String state) {
-        this.state = state;
-    }
-
-    public Integer getRanking() {
-        return ranking;
-    }
-
-    public void setRanking(Integer ranking) {
-        this.ranking = ranking;
-    }
-
-    public String getEstablishedYear() {
-        return establishedYear;
-    }
-
-    public void setEstablishedYear(String establishedYear) {
-        this.establishedYear = establishedYear;
     }
 
     public String getWebsite() {
         return website;
     }
-
     public void setWebsite(String website) {
         this.website = website;
     }
 
-    public CollegeType getType() {
-        return type;
+    public String getImageUrl() {
+        return imageUrl;
+    }
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
-    public void setType(CollegeType type) {
-        this.type = type;
+    public String getTopPackage() {
+        return topPackage;
+    }
+    public void setTopPackage(String topPackage) {
+        this.topPackage = topPackage;
     }
 
-    public List<CourseDto> getCourses() {
-        return courses;
-    }
-
-    public void setCourses(List<CourseDto> courses) {
-        this.courses = courses;
-    }
-
-    public List<FacilityDto> getFacilities() {
-        return facilities;
-    }
-
-    public void setFacilities(List<FacilityDto> facilities) {
-        this.facilities = facilities;
-    }
-
-    // Getter
     public String getCategory() {
         return category;
     }
-
-// Setter
     public void setCategory(String category) {
         this.category = category;
     }
 
-    public boolean isFeatured() {
-        return isFeatured;
+    public Integer getRanking() {
+        return ranking;
+    }
+    public void setRanking(Integer ranking) {
+        this.ranking = ranking;
     }
 
-    public void setFeatured(boolean featured) {
-        this.isFeatured = featured;
+    public String getDescription() {
+        return description;
+    }
+    public void setDescription(String description) {
+        this.description = description;
     }
 
-    public boolean isBanner() {
-        return isBanner;
+    public Integer getEstablished() {
+        return established;
+    }
+    public void setEstablished(Integer established) {
+        this.established = established;
     }
 
-    public void setBanner(boolean banner) {
-        this.isBanner = banner;
+    public boolean isHomeTop() {
+        return homeTop;
     }
 
-    public String getFeaturedSection() {
-        return featuredSection;
-    }
-
-    public void setFeaturedSection(String featuredSection) {
-        this.featuredSection = featuredSection;
+    public void setHomeTop(boolean homeTop) {
+        this.homeTop = homeTop;
     }
 }

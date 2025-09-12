@@ -24,7 +24,7 @@ import io.jsonwebtoken.security.Keys;
 
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity  // Important: enables @PreAuthorize
+@EnableMethodSecurity
 public class AppConfig {
 
     @Bean
@@ -33,34 +33,42 @@ public class AppConfig {
     }
 
     @Bean
-public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenValidator jwtTokenValidator) throws Exception {
-    http
-        .csrf(csrf -> csrf.disable())
-        .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/api/auth/**").permitAll()
-            .requestMatchers(HttpMethod.GET, "/api/colleges/**").permitAll()
-            .requestMatchers("/api/admin/**").hasRole("ADMIN")
-            .requestMatchers("/api/colleges/**").hasRole("ADMIN")
-            .requestMatchers("/api/auth/verify-token").hasRole("Authenticate")
-            .requestMatchers("/test").permitAll()
-            .anyRequest().authenticated()
-        )
-        .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-        .addFilterBefore(jwtTokenValidator, UsernamePasswordAuthenticationFilter.class);
-    return http.build();
-}
-    private CorsConfigurationSource corsConfigurationSource() {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtTokenValidator jwtTokenValidator) throws Exception {
+        http
+            .csrf(csrf -> csrf.disable()) // disable CSRF for dev / API
+            .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+    .requestMatchers("/api/auth/**").permitAll()
+    .requestMatchers(HttpMethod.GET, "/api/colleges/**").permitAll()
+    .requestMatchers("/api/colleges/add").hasRole("ADMIN")
+    .requestMatchers("/api/admin/**").hasRole("ADMIN")
+    .requestMatchers(HttpMethod.PUT, "/api/colleges/*/markAsHomeTop").hasRole("ADMIN")
+    .requestMatchers("/api/auth/verify-token").authenticated()
+    .requestMatchers("/test").permitAll()
+    .requestMatchers("/error").permitAll()
+    .anyRequest().authenticated()
+)
+
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .addFilterBefore(jwtTokenValidator, UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
+    }
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration cfg = new CorsConfiguration();
-        cfg.setAllowedOrigins(Arrays.asList("http://localhost:5173/")); // adjust as needed
+        cfg.setAllowedOrigins(Arrays.asList("http://localhost:5173"));
         cfg.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         cfg.setAllowCredentials(true);
         cfg.setAllowedHeaders(Collections.singletonList("*"));
         cfg.setExposedHeaders(Collections.singletonList(JwtConstant.JWT_HEADER));
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", cfg);
         return source;
     }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();

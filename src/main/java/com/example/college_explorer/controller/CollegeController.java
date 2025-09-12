@@ -1,91 +1,91 @@
 package com.example.college_explorer.controller;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.multipart.MultipartFile;
 
 import com.example.college_explorer.dto.CollegeRequest;
-import com.example.college_explorer.dto.CollegeResponse;
+import com.example.college_explorer.model.Category;
+import com.example.college_explorer.model.College;
+import com.example.college_explorer.response.CollegeResponse;
 import com.example.college_explorer.service.CollegeService;
-
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/colleges")
+@CrossOrigin(origins = "http://localhost:5173", methods = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT, RequestMethod.DELETE})  // allow React frontend
 public class CollegeController {
 
     @Autowired
     private CollegeService collegeService;
 
-    // ---------------------------- PUBLIC ENDPOINTS ----------------------------
+    // Add college (Admin Only)
+    @PostMapping("/add")
+    public ResponseEntity<CollegeResponse> addCollege(@RequestBody CollegeRequest request) {
+        CollegeResponse saved = collegeService.addCollege(request);
+        return ResponseEntity.ok(saved);
+    }
+
+    // Get all colleges
     @GetMapping
     public ResponseEntity<List<CollegeResponse>> getAllColleges() {
-        return ResponseEntity.ok(collegeService.getAllColleges());
+        List<CollegeResponse> colleges = collegeService.getAllColleges()
+                .stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(colleges);
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<CollegeResponse> getCollegeById(@PathVariable Long id) {
-        return ResponseEntity.ok(collegeService.getCollegeById(id));
-    }
-
+    // Get colleges by category (safely handle invalid category)
     @GetMapping("/category/{category}")
     public ResponseEntity<List<CollegeResponse>> getCollegesByCategory(@PathVariable String category) {
-        return ResponseEntity.ok(collegeService.getCollegesByCategory(category));
+        Category cat;
+        try {
+            cat = Category.valueOf(category.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        List<CollegeResponse> colleges = collegeService.getCollegesByCategory(cat)
+                .stream()
+                .map(this::mapToResponse)
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(colleges);
     }
 
-    @GetMapping("/check-slug")
-    public ResponseEntity<Boolean> checkSlugAvailability(@RequestParam String slug) {
-        return ResponseEntity.ok(!collegeService.existsBySlug(slug));
+
+    @GetMapping("/homeTopColleges")
+    public List<College> getHomeTopColleges(){
+
+        return collegeService.getHomeTopColleges();
     }
 
-    @GetMapping("/featured/{section}")
-    public ResponseEntity<List<CollegeResponse>> getFeaturedColleges(@PathVariable String section) {
-        return ResponseEntity.ok(collegeService.getFeaturedColleges(section));
+    @PutMapping("/{id}/markAsHomeTop")
+    public College markAsHomeTop(@PathVariable Long id, @RequestParam boolean homeTop){
+
+        return collegeService.markAsHomeTop(id, homeTop);
     }
 
-    // ---------------------------- ADMIN ENDPOINTS ----------------------------
-    @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<CollegeResponse> addCollege(
-            @Valid @RequestPart CollegeRequest collegeRequest,
-            @RequestPart(required = false) MultipartFile logo,
-            @RequestPart(required = false) MultipartFile banner) {
-        CollegeResponse response = collegeService.addCollege(collegeRequest, logo, banner);
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
-    }
+    // Convert College → CollegeResponse (include new fields)
+    private CollegeResponse mapToResponse(College college) {
+        CollegeResponse response = new CollegeResponse();
+        response.setId(college.getId());
+        response.setName(college.getName());
+        response.setImageUrl(college.getImageUrl());
+        response.setWebsite(college.getWebsite());
+        response.setLocation(college.getLocation());
+        response.setTopPackage(college.getTopPackage());
+        response.setCategory(college.getCategory().name());
 
-    @PreAuthorize("hasRole('ADMIN')")
-    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<CollegeResponse> updateCollege(
-            @PathVariable Long id,
-            @Valid @RequestPart CollegeRequest collegeRequest,
-            @RequestPart(required = false) MultipartFile logo,
-            @RequestPart(required = false) MultipartFile banner) {
-        return ResponseEntity.ok(collegeService.updateCollege(id, collegeRequest, logo, banner));
-    }
+        // New fields
+        response.setRanking(college.getRanking());
+        response.setDescription(college.getDescription());
+        response.setEstablished(college.getEstablished());
+        response.setHomeTop(college.isHomeTop());
 
-    @PreAuthorize("hasRole('ADMIN')")
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteCollege(@PathVariable Long id) {
-        collegeService.deleteCollege(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @PreAuthorize("hasRole('ADMIN')")
-    @PutMapping("/{id}/publish")
-    public ResponseEntity<CollegeResponse> publishCollege(@PathVariable Long id) {
-        return ResponseEntity.ok(collegeService.publishCollege(id));
-    }
-
-    @PreAuthorize("hasRole('ADMIN')")
-    @PutMapping("/{id}/unpublish")
-    public ResponseEntity<CollegeResponse> unpublishCollege(@PathVariable Long id) {
-        return ResponseEntity.ok(collegeService.unpublishCollege(id));
+        return response;
     }
 }

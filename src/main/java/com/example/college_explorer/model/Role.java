@@ -1,11 +1,11 @@
 package com.example.college_explorer.model;
 
-public enum UserRole {
-    ADMIN;
+public enum Role {
+    ADMIN, USER;
 
     private String roleName;
 
-    UserRole() {
+    Role() {
         this.roleName = this.name();
     }
 
