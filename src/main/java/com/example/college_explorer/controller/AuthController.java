@@ -9,7 +9,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.example.college_explorer.configuration.JwtProvider;
 import com.example.college_explorer.model.User;
@@ -36,6 +41,7 @@ public class AuthController {
         try {
             User registeredAdmin = userService.registerAdmin(user);
 
+            // Authenticate session
             Authentication authentication = new UsernamePasswordAuthenticationToken(
                     registeredAdmin.getEmail(),
                     null,
@@ -43,22 +49,21 @@ public class AuthController {
             );
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-            String token = jwtProvider.generateToken(registeredAdmin);
+            // Generate tokens using email only
+            String accessToken = jwtProvider.generateAccessToken(registeredAdmin.getEmail());
+            String refreshToken = jwtProvider.generateRefreshToken(registeredAdmin.getEmail());
+
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(new AuthResponse(
                             "Admin registered successfully",
-                            token,
+                            accessToken,
+                            refreshToken,
                             registeredAdmin.getRole().name(),
                             registeredAdmin
                     ));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest()
-                    .body(new AuthResponse(
-                            e.getMessage(),
-                            null,
-                            null,
-                            null
-                    ));
+                    .body(new AuthResponse(e.getMessage(), null, null, null, null));
         }
     }
 
@@ -68,10 +73,8 @@ public class AuthController {
         try {
             User authenticatedUser;
             if (user.getEmail().contains("admin")) {
-                // Try admin login
                 authenticatedUser = userService.authenticateAdmin(user.getEmail(), user.getPassword());
             } else {
-                // Regular user login
                 authenticatedUser = userService.authenticateUser(user.getEmail(), user.getPassword());
             }
 
@@ -82,25 +85,21 @@ public class AuthController {
             );
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-            String token = jwtProvider.generateToken(authenticatedUser);
+            // Generate tokens using email only
+            String accessToken = jwtProvider.generateAccessToken(authenticatedUser.getEmail());
+            String refreshToken = jwtProvider.generateRefreshToken(authenticatedUser.getEmail());
 
-            return ResponseEntity.ok(
-                    new AuthResponse(
-                            authenticatedUser.getRole() == null ? "Login successful" :
-                                    (authenticatedUser.getRole().name().equals("ADMIN") ? "Admin logged in successfully" : "User logged in successfully"),
-                            token,
-                            authenticatedUser.getRole().name(),
-                            authenticatedUser
-                    )
-            );
+            return ResponseEntity.ok(new AuthResponse(
+                    authenticatedUser.getRole() == null ? "Login successful" :
+                            (authenticatedUser.getRole().name().equals("ADMIN") ? "Admin logged in successfully" : "User logged in successfully"),
+                    accessToken,
+                    refreshToken,
+                    authenticatedUser.getRole().name(),
+                    authenticatedUser
+            ));
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(new AuthResponse(
-                            e.getMessage(),
-                            null,
-                            null,
-                            null
-                    ));
+                    .body(new AuthResponse(e.getMessage(), null, null, null, null));
         }
     }
 
@@ -117,23 +116,20 @@ public class AuthController {
             );
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-            String token = jwtProvider.generateToken(registeredUser);
+            String accessToken = jwtProvider.generateAccessToken(registeredUser.getEmail());
+            String refreshToken = jwtProvider.generateRefreshToken(registeredUser.getEmail());
 
             return ResponseEntity.status(HttpStatus.CREATED)
                     .body(new AuthResponse(
                             "User registered successfully",
-                            token,
+                            accessToken,
+                            refreshToken,
                             registeredUser.getRole().name(),
                             registeredUser
                     ));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest()
-                    .body(new AuthResponse(
-                            e.getMessage(),
-                            null,
-                            null,
-                            null
-                    ));
+                    .body(new AuthResponse(e.getMessage(), null, null, null, null));
         }
     }
 
@@ -162,7 +158,6 @@ public class AuthController {
                         .body(Map.of("success", false, "message", "User not found"));
             }
 
-            // ✅ Only allow ADMINs for admin dashboard
             return ResponseEntity.ok(Map.of(
                     "success", true,
                     "role", user.getRole().name(),
@@ -172,6 +167,38 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("success", false, "message", "Token verification failed"));
         }
+    }
+
+    // ------------------ Refresh Token ------------------
+    @PostMapping("/refresh")
+    public ResponseEntity<?> refreshToken(@RequestBody Map<String, String> request) {
+        String refreshToken = request.get("refreshToken");
+
+        if (refreshToken == null || refreshToken.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Refresh token is required"));
+        }
+
+        boolean isValid = jwtProvider.validateToken(refreshToken);
+        if (!isValid) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", "Invalid refresh token"));
+        }
+
+        String email = jwtProvider.getEmailFromToken(refreshToken);
+        User user = userService.findByEmail(email);
+
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", "User not found"));
+        }
+
+        String newAccessToken = jwtProvider.generateAccessToken(user.getEmail());
+
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "accessToken", newAccessToken,
+                "refreshToken", refreshToken
+        ));
     }
 
     // ------------------ Forgot Password ------------------
@@ -194,7 +221,7 @@ public class AuthController {
         String resetLink = "http://localhost:5173/reset-password?token=" + token;
 
         emailService.sendEmail(email, "Password Reset Request",
-            "Click the link to reset your password: " + resetLink);
+                "Click the link to reset your password: " + resetLink);
 
         return ResponseEntity.ok(Map.of("message", "Password reset link sent to your email"));
     }
